@@ -1,0 +1,9 @@
+{
+  "name": "decision-compass",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2025-12-01",
+  "workers_dev": true,
+  "build": {
+    "command": "node scripts/build.mjs"
+  }
+}
