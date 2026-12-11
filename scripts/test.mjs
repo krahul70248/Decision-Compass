@@ -1,0 +1,9 @@
+import assert from 'node:assert/strict';import {advice} from '../worker/handler.mjs';import fs from 'node:fs';
+const make=(body={},origin='https://example.test')=>new Request('https://example.test/api/advice',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+assert.equal((await advice(make({},'https://other.test'))).status,403);assert.equal((await advice(make({}))).status,400);
+const input={key:'sk-testOnlyNotARealKey123456',question:'Compare',comparison:{title:'Example'}};
+let mock=async(url,init)=>{assert.equal(url,'https://api.openai.com/v1/responses');assert.equal(init.headers.Authorization,'Bearer '+input.key);let b=JSON.parse(init.body);assert.equal(b.store,false);assert.equal(b.model,'gpt-4.1-mini');assert.equal(JSON.parse(b.input).question,'Compare');return new Response(JSON.stringify({output:[{content:[{type:'output_text',text:'Mock analysis'}]}]}),{status:200})};
+assert.deepEqual(await (await advice(make(input),mock)).json(),{answer:'Mock analysis'});
+assert.equal((await advice(make(input),async()=>new Response('',{status:401}))).status,401);
+assert.equal((await advice(make(input),async()=>new Response('',{status:429}))).status,429);
+const src=fs.readFileSync('dist/server/index.js','utf8');const worker=(await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))).default;assert.equal(typeof worker.fetch,'function');assert.equal((await worker.fetch(new Request('https://example.test/'))).status,200);console.log('Seven server route/contract checks passed (mock upstream, no live API key).');

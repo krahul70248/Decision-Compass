@@ -1,0 +1,20 @@
+name: Free AI inference smoke test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.mjs && node scripts/test.mjs && node scripts/advisor-regression.mjs
+      - run: npm install --no-save --no-package-lock @huggingface/transformers@4.3.2
+      - run: node scripts/real-inference.mjs
