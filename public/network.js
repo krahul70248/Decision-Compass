@@ -26,21 +26,22 @@ let pct=Math.round(hits/total*100),rob=$('robustness');rob.replaceChildren(make(
 let yaw=.55,pitch=.12,zoom=1,points=[],visible=[],drag=null;
 const stage=$('networkInner'), canvas=$('orbitCanvas'), ctx=canvas.getContext('2d'), grid=$('networkGrid');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const nodeKey=(type,id)=>type+':'+id;
 function project(p,W,H){let c=Math.cos(yaw),s=Math.sin(yaw),x=p.x*c-p.z*s,z=p.x*s+p.z*c;let cp=Math.cos(pitch),sp=Math.sin(pitch),y=p.y*cp-z*sp,Z=p.y*sp+z*cp;let scale=zoom*3.8/(4.6+Z),radius=Math.min(W,H)*.36;return {x:W/2+x*radius*scale,y:H/2+y*radius*scale,z:Z,scale}}
 function paint(){
 if(!current)return;let W=stage.clientWidth,H=stage.clientHeight,dpr=Math.min(devicePixelRatio||1,2);canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
 let q=$('nodeSearch').value.trim().toLowerCase(), filter=$('edgeFilter').value, pmap=new Map();
-visible=points.filter(p=>!q||p.name.toLowerCase().includes(q));let shown=new Set(visible.map(p=>p.id));
-for(let p of points){let v=project(p,W,H);pmap.set(p.id,v);p.b.hidden=!shown.has(p.id);p.b.style.left=v.x+'px';p.b.style.top=v.y+'px';p.b.style.zIndex=String(Math.round((5-v.z)*100));p.b.style.setProperty('--node-scale',String(clamp(v.scale,.73,1.2)))}
+visible=points.filter(p=>!q||p.name.toLowerCase().includes(q));let shown=new Set(visible.map(p=>nodeKey(p.type,p.id)));
+for(let p of points){let v=project(p,W,H);let key=nodeKey(p.type,p.id);pmap.set(key,v);p.b.hidden=!shown.has(key);p.b.style.left=v.x+'px';p.b.style.top=v.y+'px';p.b.style.zIndex=String(Math.round((5-v.z)*100));p.b.style.setProperty('--node-scale',String(clamp(v.scale,.73,1.2)))}
 for(let n=0;n<95;n++){let x=((n*173.37+23)%W),y=((n*n*31.79+47)%H);ctx.fillStyle=n%7===0?'#b7c5fa80':'#6b84b52b';ctx.beginPath();ctx.arc(x,y,n%7===0?1.7:0.85,0,Math.PI*2);ctx.fill()}
 let {s,w,r}=current;
-for(let i=0;i<s.criteria.length;i++){let c=s.criteria[i],a=pmap.get(c.id);for(let o of r){let b=pmap.get(o.id),active=selected?.id===c.id||selected?.id===o.id;if(!a||!b||!shown.has(c.id)||!shown.has(o.id)||filter==='selected'&&!active||filter==='strong'&&o.parts[i]<Math.max(...o.parts)*.65)continue;let gradient=ctx.createLinearGradient(a.x,a.y,b.x,b.y);gradient.addColorStop(0,active?'#b8a5ff':'#694faf66');gradient.addColorStop(1,active?'#72f4d8':'#368f9b66');ctx.strokeStyle=gradient;ctx.lineWidth=.6+o.parts[i]*1.15;ctx.globalAlpha=active?.9:.45;ctx.shadowBlur=active?10:0;ctx.shadowColor='#987bff';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}
+for(let i=0;i<s.criteria.length;i++){let c=s.criteria[i],ck=nodeKey('criterion',c.id),a=pmap.get(ck);for(let o of r){let ok=nodeKey('option',o.id),b=pmap.get(ok),active=(selected?.type==='criterion'&&selected.id===c.id)||(selected?.type==='option'&&selected.id===o.id);if(!a||!b||!shown.has(ck)||!shown.has(ok)||filter==='selected'&&!active||filter==='strong'&&o.parts[i]<Math.max(...o.parts)*.65)continue;let gradient=ctx.createLinearGradient(a.x,a.y,b.x,b.y);gradient.addColorStop(0,active?'#b8a5ff':'#694faf66');gradient.addColorStop(1,active?'#72f4d8':'#368f9b66');ctx.strokeStyle=gradient;ctx.lineWidth=.6+o.parts[i]*1.15;ctx.globalAlpha=active?.9:.45;ctx.shadowBlur=active?10:0;ctx.shadowColor='#987bff';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}
 ctx.globalAlpha=1;ctx.shadowBlur=0;
 $('nodeCount').textContent=visible.length+' of '+points.length+' nodes displayed';
 }
-function draw(s,w,r){current={s,w,r};$('mapTitle').textContent=s.title||'Untitled decision';if(!selected||!(selected.type==='option'?s.options:s.criteria).some(x=>x.id===selected.id))selected={type:'option',id:r[0].id};let focus=document.activeElement?.dataset?.id;grid.replaceChildren();points=[];
+function draw(s,w,r){current={s,w,r};$('mapTitle').textContent=s.title||'Untitled decision';if(!selected||!(selected.type==='option'?s.options:s.criteria).some(x=>x.id===selected.id))selected={type:'option',id:r[0].id};let focused=document.activeElement?.dataset;let focus=focused?.type&&focused.id?nodeKey(focused.type,focused.id):null;grid.replaceChildren();points=[];
 for(const [type,items] of [['criterion',s.criteria],['option',r]]){items.forEach((x,i)=>{let angle=i*2*Math.PI/items.length+(type==='criterion'?0.55:Math.PI/2),radius=type==='criterion'?1.12:.77;let b=make('button','orbit-node '+type);b.type='button';b.dataset.type=type;b.dataset.id=x.id;b.setAttribute('aria-pressed',String(selected.type===type&&selected.id===x.id));let value=type==='criterion'?(100*w[i]).toFixed(1)+'%':x.total.toFixed(2);b.setAttribute('aria-label',(type==='criterion'?'Criterion ':'Alternative ')+(x.name||'Untitled')+' '+value);b.append(make('span','orb-dot',type==='criterion'?'✳':'◉'),make('span','orb-label',x.name||'Untitled'),make('strong','orb-value',value));b.onclick=()=>select(type,x.id);grid.append(b);points.push({id:x.id,type,name:x.name||'Untitled',x:Math.cos(angle)*radius,y:Math.sin(angle)*radius,z:type==='criterion'?-.58:.65,b})})}
-renderInsight();paint();if(focus)points.find(p=>p.id===focus)?.b.focus();
+renderInsight();paint();if(focus)points.find(p=>nodeKey(p.type,p.id)===focus)?.b.focus();
 }
 function rotate(d){yaw+=d;paint()}function changeZoom(d){zoom=clamp(zoom*d,.58,1.9);paint()}
 $('rotateLeft').onclick=()=>rotate(-.28);$('rotateRight').onclick=()=>rotate(.28);$('zoomIn').onclick=()=>changeZoom(1.15);$('zoomOut').onclick=()=>changeZoom(1/1.15);$('resetCamera').onclick=()=>{yaw=.55;pitch=.12;zoom=1;paint()};$('nodeSearch').oninput=paint;$('edgeFilter').onchange=paint;
