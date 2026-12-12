@@ -2,7 +2,7 @@ const json=(value,status=200)=>new Response(JSON.stringify(value),{status,header
 export async function advice(request, fetcher=fetch){
  if(request.method!=='POST')return json({error:'POST required'},405);
  if(request.headers.get('Origin')!==new URL(request.url).origin)return json({error:'Same-origin requests only'},403);
- if(!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'JSON required'},415);
+ if(request.headers.get('Content-Type')?.split(';',1)[0].trim().toLowerCase()!=='application/json')return json({error:'JSON required'},415);
  try{
   const body=await request.text();if(body.length>45000)return json({error:'Comparison too large'},413);
   let parsed;try{parsed=JSON.parse(body)}catch{return json({error:'Invalid JSON'},400)}
