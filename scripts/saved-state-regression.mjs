@@ -6,15 +6,15 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url), Model=require('../public/model.js');
 const source=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 const key='decision-compass-v1';
-function init(raw){
- const elements=new Map(), writes=[];
+function init(raw,{failRemove=false}={}){
+ const elements=new Map(), writes=[], events=[];
  const element=()=>({style:{},classList:{toggle(){}},append(){},replaceChildren(){},setAttribute(){},focus(){},querySelector(){return element()}});
  const document={createElement:element,getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id)},body:element()};
- const localStorage={getItem(id){assert.equal(id,key);return raw},setItem(id,value){assert.equal(id,key);writes.push(value)},removeItem(){}};
+ const localStorage={getItem(id){assert.equal(id,key);return raw},setItem(id,value){assert.equal(id,key);writes.push(value);events.push("write")},removeItem(){events.push("remove");if(failRemove)throw Error("Storage unavailable")}};
  const context={document,localStorage,Model,window:{},confirm:()=>true};
  vm.createContext(context);
  vm.runInContext(source,context);
- return {context,writes,document};
+ return {context,writes,document,events};
 }
 
 const valid={title:'My saved comparison',sample:false,criteria:[{id:'c1',name:'Cost',weight:100}],options:[{id:'a',name:'A',scores:{c1:7}}]};
@@ -88,3 +88,20 @@ console.log('Saved comparison recovery: 12 scenarios passed.');
  assert.equal(document.activeElement,getNode('option','shared'),'redraw restores exact node type and ID');
 }
 console.log('Network regressions: search, edge selection and focus distinguish overlapping IDs.');
+
+// A stored comparison with an inherited score ID renders no actual editable score.
+for(const id of ["__proto__","constructor","toString","hasOwnProperty"]){
+ const reserved={...valid,criteria:[{...valid.criteria[0],id}],options:[{...valid.options[0],scores:{}}]};
+ assert.equal(Model.validComparison(reserved),false,id);
+ const result=init(JSON.stringify(reserved));
+ assert.equal(result.writes.length,0,"unreadable save is not overwritten");
+}
+for(const failRemove of [false,true]){
+ const result=init(JSON.stringify(valid),{failRemove});
+ const writes=result.writes.length;
+ result.document.getElementById("clearData").onclick();
+ assert.equal(result.writes.length,writes,"clear must not replace the saved comparison before removeItem");
+ assert.equal(result.events.at(-1),"remove");
+ assert.match(result.document.getElementById("privacyStatus").textContent,failRemove?/Unable to clear/:/previous comparison has been removed/);
+}
+console.log("Saved comparison reserved-ID and storage clearing regressions passed.");

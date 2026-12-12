@@ -7,7 +7,9 @@ function winners(rows){return rows.filter(r=>Math.abs(r.total-rows[0].total)<1e-
 // Saved data is external input: reject malformed or incompatible comparisons before rendering.
 function validComparison(state){
  const record=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
- const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]+$/.test(v);
+ // Scores are keyed by IDs in ordinary JavaScript objects. Reserved
+ // prototype properties are not valid editable criterion/alternative IDs.
+ const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]+$/.test(v)&&!Object.hasOwn(Object.prototype,v);
  const unique=items=>new Set(items.map(x=>x.id)).size===items.length;
  const bounded=(v,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max;
  if(!record(state)||typeof state.title!=='string'||!Array.isArray(state.criteria)||!state.criteria.length||
