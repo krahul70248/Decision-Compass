@@ -47,3 +47,44 @@ const recovered=init(malformed[0]);
 recovered.document.getElementById('title').oninput({target:{value:'Recovered'}});
 assert.equal(JSON.parse(recovered.writes[0]).title,'Recovered');
 console.log('Saved comparison recovery: 12 scenarios passed.');
+
+// The network accepts saved comparisons whose criterion and option IDs overlap.
+// Search, focus, and selected edges must still distinguish the two node types.
+{
+ const elements=new Map();
+ let gradients=0;
+ const ctx={
+   setTransform(){},clearRect(){},beginPath(){},arc(){},fill(){},moveTo(){},lineTo(){},stroke(){},
+   createLinearGradient(){gradients++;return {addColorStop(){}}}
+ };
+ function el(){
+   return {dataset:{},style:{setProperty(){}},children:[],hidden:false,value:'',clientWidth:800,clientHeight:400,
+     append(...children){this.children.push(...children)},
+     replaceChildren(...children){this.children=children},
+     setAttribute(){},addEventListener(){},focus(){document.activeElement=this},getContext(){return ctx}};
+ }
+ const get=id=>{if(!elements.has(id))elements.set(id,el());return elements.get(id)};
+ const document={createElement:el,querySelectorAll:()=>get('networkGrid').children,activeElement:null,addEventListener(){}};
+ const state={title:'Overlapping IDs',criteria:[{id:'shared',name:'Criterion',weight:100}],
+   options:[{id:'shared',name:'Alternative',scores:{shared:7}},{id:'another',name:'Other',scores:{shared:5}}]};
+ assert.equal(Model.validComparison(state),true);
+ const context={document,window:{},M:Model,state,$:get,devicePixelRatio:1,ResizeObserver:class{observe(){}}};
+ vm.createContext(context);
+ vm.runInContext(fs.readFileSync(new URL('../public/network.js',import.meta.url),'utf8'),context);
+ const grid=get('networkGrid');
+ const getNode=(type,id)=>grid.children.find(b=>b.dataset.type===type&&b.dataset.id===id);
+ get('nodeSearch').value='Alternative';
+ get('nodeSearch').oninput();
+ assert.equal(getNode('criterion','shared').hidden,true,'nonmatching criterion must stay hidden');
+ assert.equal(getNode('option','shared').hidden,false,'matching alternative must remain visible');
+ assert.match(get('nodeCount').textContent,/^1 of 3/);
+ get('nodeSearch').value='';
+ get('edgeFilter').value='selected';
+ gradients=0;
+ getNode('option','shared').onclick();
+ assert.equal(gradients,1,'selecting an option must highlight only its edges');
+ getNode('option','shared').focus();
+ context.window.drawNetwork(state,Model.weights(state.criteria),Model.rank(state));
+ assert.equal(document.activeElement,getNode('option','shared'),'redraw restores exact node type and ID');
+}
+console.log('Network regressions: search, edge selection and focus distinguish overlapping IDs.');
