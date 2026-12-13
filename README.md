@@ -1,44 +1,73 @@
 # Decision Compass
 
-An interactive, privacy-first decision workspace by Rahul Kumar, founder and creator.
+**How much would your priorities have to change before you picked a different option?** Decision Compass lets you compare alternatives, see what drives each score and stress-test a choice before acting on it.
 
-**[Live application](https://decision-compass.krahul70248.workers.dev)**
+[Open the workspace](https://decision-compass.krahul70248.workers.dev/) · [Scoring model](public/model.js) · [Regression tests](scripts/test.mjs)
 
-Compare alternatives using weighted criteria and editable scores, explore an interactive 3D-style network, inspect score breakdowns and change priorities to see sensitivity. Export CSV and keep your comparison in the browser.
+[![Workspace decision map showing the connections behind the leading choice](docs/screenshots/map.jpg)](docs/screenshots/map.jpg)
 
-## Quick start
+## A decision you can reproduce
 
-Node.js 20 or later; deterministic build and tests require no packages.
+Load **Choose a workspace**, open **Compare**, then adjust Comfort in **Stress test**. Higher scores mean a better fit. For affordability, a higher score means more affordable.
+
+| Workspace | Affordability | Convenience | Comfort | Default total | Comfort at 75% |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Home office | 9 | 10 | 6 | **8.60** | 6.87 |
+| Coworking space | 6 | 7 | 9 | 7.10 | 8.37 |
+| Private office | 3 | 6 | 10 | 5.80 | **8.60** |
+
+The default weights are 40%, 35% and 25%. Home office earns `9 × 0.40 + 10 × 0.35 + 6 × 0.25 = 8.60`. Raising Comfort to 75% leaves 25% for the other two criteria in their original 40:35 ratio. The winner changes even though every input score stays the same.
+
+[![Editable matrix and weighted contributions for the three workspaces](docs/screenshots/scores.jpg)](docs/screenshots/scores.jpg)
+
+Both screenshots use the built-in sample in the local app. The [model](public/model.js) clamps scores to 0–10 and normalizes weights. All-zero weights give each criterion equal influence.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  UI["Editable comparison"] --> M["Weighted scoring"]
+  M --> V["Ranked table and breakdown"]
+  M --> N["Interactive network"]
+  UI --> L["Browser storage and CSV"]
+  M --> R["Calculated report"]
+  R -. optional .-> Q["Local Qwen model"]
+  R -. consent .-> W["Worker advice endpoint"]
+  W --> P["OpenAI Responses API"]
+```
+
+[App state](public/app.js) connects the editor to the [network](public/network.js) and [report](public/advisor.js). Saved comparisons use the browser key `decision-compass-v1`. Export CSV before switching domains. A new origin has separate browser storage.
+
+### Optional explanations
+
+- The score calculation runs without a provider or account. [Local inference](public/free-model.js) requires a compatible device and model download.
+- With consent, POST `/api/advice` sends JSON fields `key`, `question` and `comparison` to the same-origin [Worker](worker/handler.mjs). The Worker receives the supplied key and calls OpenAI. Provider charges may apply.
+- Treat generated advice as commentary. Check the matrix before accepting a recommendation. Keep credentials and private comparisons out of commits and issue reports.
+
+## Build and verify
+
+Node.js 20+ is sufficient for the deterministic checks. These commands passed on Node.js 24 without installing packages.
 
 ```sh
 node scripts/build.mjs
 node scripts/test.mjs
 node scripts/advisor-regression.mjs
+node scripts/advisor-provider-regression.mjs
+node scripts/saved-state-regression.mjs
 ```
 
-The build produces a Sites Worker at `dist/server/index.js`. The hosting manifest is a placeholder for your own deployment target. The live site is maintained separately.
-
-## AI and privacy
-
-The calculated report works without an account. Optional browser-local AI needs a compatible device and downloads model weights. Optional OpenAI API access requires explicit consent and a user-provided credential; charges may apply. Never commit API keys. The deterministic score is authoritative; AI explanations can be incorrect.
-
-Real inference checks (two comparisons, changed leader):
+For a local scoring demo with Python 3, open [localhost](http://127.0.0.1:8802/) after running
 
 ```sh
-npm install --no-save --no-package-lock @huggingface/transformers@4.3.2
-node scripts/real-inference.mjs
+python -m http.server 8802 --bind 127.0.0.1 --directory public
 ```
 
-## Architecture
+The static server covers the editor and map. The advice endpoint requires the Worker. [Wrangler](wrangler.jsonc) uses the build that bundles the assets and handler into `dist/server/index.js`. The regression run did not call a paid model.
 
-- `public/`: interactive UI, mathematical model, network rendering, AI worker
-- `worker/`: server handler for optional AI requests
-- `scripts/`: reproducible build, scoring/API and snapshot regression tests
+## Contributing
 
-Report a reproducible issue with browser/device, steps, expected and observed behavior; use synthetic decision data, never private records or credentials. Contributions should include focused regression tests.
+Include a small comparison with expected totals and the weights that reproduce the issue. For persistence bugs, include the steps before and after reloading. Add a regression test for the affected path.
 
-Source migrated from the [original decision-compass branch](https://github.com/krahul70248/krahul70248/tree/decision-compass). Prior CI verified actual Qwen inference; new repository CI repeats those checks.
+## Project history
 
-## Independent HTTPS deployment
-
-`wrangler.jsonc` builds the existing Worker using `node scripts/build.mjs` and deploys through GitHub-linked Cloudflare Workers Builds. The public homepage, sample ranking and map controls were smoke-tested on the independent origin. The [original Sites deployment](https://decision-compass-9wa83w.rahul-kumar-5568.chatgpt.site) remains available; browser-local decision data is origin-specific. Optional browser-local inference and consent-based provider API behavior are not guaranteed by a hosting smoke test.
+[Previous README in full](https://github.com/krahul70248/Decision-Compass/blob/e0991945acaea69df174c454c0067b43b6b4f0f9/README.md) · [All revisions](https://github.com/krahul70248/Decision-Compass/commits/main/README.md) · [Rahul Kumar](https://github.com/krahul70248)
