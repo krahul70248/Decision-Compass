@@ -52,7 +52,7 @@ Node.js 20+ is sufficient for the deterministic checks. These commands passed on
 node scripts/build.mjs
 node scripts/test.mjs
 node scripts/advisor-regression.mjs
-node scripts/advisor-provider-regression.mjs
+node --test scripts/advisor-provider-regression.mjs scripts/transport-regression.mjs
 node scripts/saved-state-regression.mjs
 ```
 

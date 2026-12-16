@@ -1,0 +1,9 @@
+# Decision Compass — engineering review
+
+Baseline: d40fb26a67c674cee63b44daa64bcd440209174f (21 verified blobs). The local-first weighted scoring, sensitivity model, visual comparison, saved-state handling and optional AI are appropriate for a lightweight product. Preserve local privacy and user consent; scores are user assumptions, not objective or professional advice.
+
+Confirmed defects: the optional AI endpoint accumulated complete request bodies before checking its text budget; ignored known oversized Content-Length; and allowed redirect-following on the credential-bearing provider request. The three new transport tests fail on baseline and pass after the patch. The handler now checks known length, streams and cancels excess input, preserves the existing 45,000-character contract including split multilingual UTF-8, and refuses redirects. No dependency, model or persistence change. All deterministic build, server/SEO, advisor snapshot, provider and transport (10/10), saved-state and network regressions passed. Provider calls were mocked; paid or open-weight live inference and real device usability were not retested locally.
+
+Relevant global practices: OWASP ASVS input validation and resource limits, NIST SSDF testable secure lifecycle, WCAG 2.2 accessible interaction, MDN streams. Next steps: request time budget and edge rate limiting (medium, availability); client-side backup/versioning and accessible sensitivity visualization (medium, resilience/inclusion); independently evaluated multilingual AI quality and clearly labeled uncertainty (high, trust). Test inference, actual browser accessibility and hosted behavior before release. No claim of certification or production capacity.
+
+Sources: https://owasp.org/www-project-application-security-verification-standard/ ; https://csrc.nist.gov/pubs/sp/800/218/final ; https://developer.mozilla.org/en-US/docs/Web/API/ReadableStream/getReader ; https://www.w3.org/TR/WCAG22/
